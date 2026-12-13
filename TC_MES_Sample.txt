@@ -1,0 +1,141 @@
+[09:15:00.100] DEBUG 일반 시스템 로그
+[09:15:00.345] INFO TCP/IP [TC->MES] Message ID=0
+<Message>
+    <Header>
+        <MessageName>HeartBeat</MessageName>
+    </Header>
+    <Body>
+        <EquipmentID>EQP001</EquipmentID>
+        <LotID>LOT20261213</LotID>
+    </Body>
+    <Return>
+        <ReturnStatus></ReturnStatus>
+    </Return>
+</Message>
+[09:15:01.100] DEBUG 일반 시스템 로그
+[09:15:01.345] INFO TCP/IP [TC->MES] Message ID=1
+asdf
+<Message>
+    <Header>
+        <MessageName>LotStartRequest</MessageName>
+    </Header>
+    <Body>
+        <EquipmentID>EQP001</EquipmentID>
+        <LotID>LOT20261213</LotID>
+    </Body>
+    <Return>
+        <ReturnStatus></ReturnStatus>
+    </Return>
+</Message>
+[09:15:02.100] DEBUG 일반 시스템 로그
+[09:15:02.345] INFO TCP/IP [MES->TC] Message ID=2
+<Message>
+    <Header>
+        <MessageName>LotStartReply</MessageName>
+    </Header>
+    <Body>
+        <EquipmentID>EQP001</EquipmentID>
+        <LotID>LOT20261213</LotID>
+    </Body>
+    <Return>
+        <ReturnStatus>Pass</ReturnStatus>
+    </Return>
+</Message>
+[09:15:03.100] DEBUG 일반 시스템 로그
+[09:15:03.345] INFO TCP/IP [TC->MES] Message ID=3
+<Message>
+    <Header>
+        <MessageName>HeartBeat</MessageName>
+    </Header>
+    <Body>
+        <EquipmentID>EQP001</EquipmentID>
+        <LotID>LOT20261213</LotID>
+    </Body>
+    <Return>
+        <ReturnStatus></ReturnStatus>
+    </Return>
+</Message>
+[09:15:04.100] DEBUG 일반 시스템 로그
+[09:15:04.345] INFO TCP/IP [TC->MES] Message ID=4
+<Message>
+    <Header>
+        <MessageName>EquipmentStatusReport</MessageName>
+    </Header>
+    <Body>
+        <EquipmentID>EQP001</EquipmentID>
+        <LotID>LOT20261213</LotID>
+    </Body>
+    <Return>
+        <ReturnStatus></ReturnStatus>
+    </Return>
+</Message>
+[09:15:05.100] DEBUG 일반 시스템 로그
+[09:15:05.345] INFO TCP/IP [MES->TC] Message ID=5
+<Message>
+    <Header>
+        <MessageName>EquipmentStatusReply</MessageName>
+    </Header>
+    <Body>
+        <EquipmentID>EQP001</EquipmentID>
+        <LotID>LOT20261213</LotID>
+    </Body>
+    <Return>
+        <ReturnStatus>Pass</ReturnStatus>
+    </Return>
+</Message>
+[09:15:06.100] DEBUG 일반 시스템 로그
+[09:15:06.345] INFO TCP/IP [TC->MES] Message ID=6
+<Message>
+    <Header>
+        <MessageName>LotEndRequest</MessageName>
+    </Header>
+    <Body>
+        <EquipmentID>EQP001</EquipmentID>
+        <LotID>LOT20261213</LotID>
+    </Body>
+    <Return>
+        <ReturnStatus></ReturnStatus>
+    </Return>
+</Message>
+[09:15:07.100] DEBUG 일반 시스템 로그
+[09:15:07.345] INFO TCP/IP [MES->TC] Message ID=7
+<Message>
+    <Header>
+        <MessageName>LotEndReply</MessageName>
+    </Header>
+    <Body>
+        <EquipmentID>EQP001</EquipmentID>
+        <LotID>LOT20261213</LotID>
+    </Body>
+    <Return>
+        <ReturnStatus>Fail</ReturnStatus>
+    </Return>
+</Message>
+[09:15:08.100] DEBUG 일반 시스템 로그
+[09:15:08.345] INFO TCP/IP [TC->MES] Message ID=8
+<Message>
+    <Header>
+        <MessageName>HeartBeat</MessageName>
+    </Header>
+    <Body>
+        <EquipmentID>EQP001</EquipmentID>
+        <LotID>LOT20261213</LotID>
+    </Body>
+    <Return>
+        <ReturnStatus></ReturnStatus>
+    </Return>
+</Message>
+[09:15:09.100] DEBUG 일반 시스템 로그
+[09:15:09.345] INFO TCP/IP [TC->MES] Message ID=9
+<Message>
+    <Header>
+        <MessageName>HeartBeat</MessageName>
+    </Header>
+    <Body>
+        <EquipmentID>EQP001</EquipmentID>
+        <LotID>LOT20261213</LotID>
+    </Body>
+    <Return>
+        <ReturnStatus></ReturnStatus>
+    </Return>
+</Message>
