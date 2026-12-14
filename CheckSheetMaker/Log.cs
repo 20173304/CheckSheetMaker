@@ -12,6 +12,7 @@ namespace CheckSheetMaker
     public class Entry
     {
         public string Time, From, To, Name, Raw, Status;
+        public string Scenario = "";
     }
 
     public class Log
@@ -44,7 +45,7 @@ namespace CheckSheetMaker
                 var clock = Clock.Match(line);
                 if (clock.Success)
                 {
-                    if (current != null) log.Errors.Add(header);
+                    if (current != null && xml.Length > 0) log.Errors.Add(header);
                     current = null;
                     xml.Clear();
                     var dir = Direction.Match(line,clock.Index + clock.Length);
@@ -78,7 +79,7 @@ namespace CheckSheetMaker
                 catch (XmlException) { log.Errors.Add(header); }
                 current = null;
             }
-            if (current != null) log.Errors.Add(header);
+            if (current != null && xml.Length > 0) log.Errors.Add(header);
             return log;
         }
 

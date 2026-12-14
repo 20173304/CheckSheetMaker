@@ -58,9 +58,25 @@ namespace CheckSheetMaker
                             w.Write("<col min='{0}' max='{0}' width='{1}' customWidth='1'/>",++col,width);
                         w.Write("</cols><sheetData>");
                         Row(w,1,"Time","시나리오","seq","from","to","메시지","테스트 로그","검증결과","비고");
-                        int n = 1;
-                        foreach (var r in rows) Row(w,++n,r.Time,"","",r.From,r.To,r.Name,r.Raw,r.Status,"");
-                        w.Write("</sheetData><autoFilter ref='A1:I"+n+"'/></worksheet>");
+                        var merges = new List<string>();
+                        int start = 0;
+                        for (int i = 0; i < rows.Count; i++)
+                        {
+                            var r = rows[i];
+                            Row(w,i+2,r.Time,i == start ? r.Scenario : "","",r.From,r.To,r.Name,r.Raw,r.Status,"");
+                            if (i+1 < rows.Count && rows[i+1].Scenario == r.Scenario) continue;
+                            if (i > start && !string.IsNullOrWhiteSpace(r.Scenario))
+                                merges.Add("B"+(start+2)+":B"+(i+2));
+                            start = i+1;
+                        }
+                        w.Write("</sheetData><autoFilter ref='A1:I"+(rows.Count+1)+"'/>");
+                        if (merges.Count > 0)
+                        {
+                            w.Write("<mergeCells count='{0}'>",merges.Count);
+                            foreach (var range in merges) w.Write("<mergeCell ref='{0}'/>",range);
+                            w.Write("</mergeCells>");
+                        }
+                        w.Write("</worksheet>");
                     }
                 }
                 if (File.Exists(path)) File.Replace(tmp,path,null);
