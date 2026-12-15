@@ -11,28 +11,92 @@ namespace CheckSheetMaker
 {
     public class Entry
     {
-        public string Time, From, To, Name, Raw, Status;
+        public string Time, From, To, Name, Raw, Status, SourceFile;
         public string Scenario = "";
     }
 
     public class Log
     {
+        internal const string AllPeers = "전체";
+        internal const string Failure = "FAIL";
+        internal const int ErrorPreviewLimit = 20;
+        const string MessageEnd = "</Message>";
+        const int KoreanCodePage = 949;
+
         public readonly List<Entry> Rows = new List<Entry>();
         public readonly List<int> Errors = new List<int>();
         static readonly Regex Clock = new Regex(@"^\s*(\[[^\]\r\n]*?\d{1,2}:\d{2}:\d{2}[^\]\r\n]*\])");
-        static readonly Regex Direction = new Regex(@"\[(TC->MES|MES->TC)\]");
+        static readonly Regex Direction = new Regex(@"\[\s*(?:(?<sent>TC)\s*[-=]>\s*(?<peer>MES|EES)|(?<peer>MES|EES)\s*[-=]>\s*TC)\s*\]");
         static readonly Regex Start = new Regex(@"<Message(?=[\s>])");
 
-        public static Log Read(string path)
+        public readonly List<string> ErrorDetails = new List<string>();
+
+        public static Log ReadMany(string[] paths, IProgress<string> progress, string peer = "MES")
         {
-            try { return Parse(path, new UTF8Encoding(false,true)); }
+            var combined = new Log();
+            for (int i = 0; i < paths.Length; i++)
+            {
+                string name = Path.GetFileName(paths[i]);
+                if (progress != null)
+                    progress.Report(string.Format("분석 중 ({0}/{1})  {2}", i + 1, paths.Length, name));
+                Log part;
+                try
+                {
+                    part = Read(paths[i], peer);
+                }
+                catch (Exception ex) { throw new IOException(name + " 분석 실패. 새 결과를 적용하지 않았습니다.\n" + ex.Message, ex); }
+                foreach (var row in part.Rows)
+                    row.SourceFile = name;
+                combined.Rows.AddRange(part.Rows);
+                combined.Errors.AddRange(part.Errors);
+                foreach (int line in part.Errors.Take(ErrorPreviewLimit - combined.ErrorDetails.Count))
+                    combined.ErrorDetails.Add(name + "  ·  " + line + "행");
+            }
+            if (paths.Length > 1)
+                combined.SortByTime();
+            return combined;
+        }
+
+        static readonly Regex Timestamp = new Regex(
+            @"(?:(?<date>\d{4}[-/.]?\d{2}[-/.]?\d{2})[ T]+)?(?<clock>\d{1,2}:\d{2}:\d{2})(?:[.,:](?<fraction>\d+))?");
+
+        static long TimeKey(Entry row)
+        {
+            var match = Timestamp.Match(row.Time);
+            string date = match.Groups["date"].Value.Replace("-", "").Replace("/", "").Replace(".", "");
+            var clock = match.Groups["clock"].Value.Split(':');
+            string fraction = match.Groups["fraction"].Value.PadRight(7, '0').Substring(0, 7);
+            long time = ((int.Parse(clock[0]) * 60L + int.Parse(clock[1])) * 60 + int.Parse(clock[2])) * TimeSpan.TicksPerSecond + int.Parse(fraction);
+            DateTime day;
+            if (DateTime.TryParseExact(date, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out day))
+                time += day.Ticks;
+            return time;
+        }
+
+        void SortByTime()
+        {
+            var timed = Rows.Select(row => new { Row = row, Key = TimeKey(row) }).ToArray();
+            // 날짜가 하나라도 없으면 시각만 비교한다. 같은 시각은 파일 및 줄 순서를 유지한다.
+            bool dated = timed.All(x => x.Key >= TimeSpan.TicksPerDay);
+            int index = 0;
+            foreach (var item in timed.OrderBy(x => dated ? x.Key : x.Key % TimeSpan.TicksPerDay))
+                Rows[index++] = item.Row;
+        }
+
+        public static Log Read(string path, string peer = "MES")
+        {
+            try
+            {
+                return Parse(path, peer, new UTF8Encoding(false, true));
+            }
             catch (DecoderFallbackException)
             {
-                return Parse(path, Encoding.GetEncoding(949, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback));
+                return Parse(path, peer, Encoding.GetEncoding(KoreanCodePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback));
             }
         }
 
-        static Log Parse(string path, Encoding encoding)
+        static Log Parse(string path, string peer, Encoding encoding)
         {
             var log = new Log();
             var xml = new StringBuilder();
@@ -43,47 +107,81 @@ namespace CheckSheetMaker
                 number++;
                 string part = line;
                 var clock = Clock.Match(line);
+                // 새 시간 헤더에서 이전 블록을 닫는다. XML이 시작되지 않은 일반 로그는 무시한다.
                 if (clock.Success)
                 {
-                    if (current != null && xml.Length > 0) log.Errors.Add(header);
+                    if (current != null && xml.Length > 0)
+                        log.Errors.Add(header);
                     current = null;
                     xml.Clear();
-                    var dir = Direction.Match(line,clock.Index + clock.Length);
-                    if (!dir.Success) continue;
+                    var dir = Direction.Match(line, clock.Index + clock.Length);
+                    if (!dir.Success)
+                        continue;
+                    string endpoint = dir.Groups["peer"].Value;
+                    if (peer != AllPeers && endpoint != peer)
+                        continue;
                     header = number;
-                    bool sent = dir.Groups[1].Value == "TC->MES";
-                    current = new Entry { Time = clock.Groups[1].Value, From = sent ? "TC" : "MES", To = sent ? "MES" : "TC" };
+                    bool sent = dir.Groups["sent"].Success;
+                    current = new Entry { Time = clock.Groups[1].Value, From = sent ? "TC" : endpoint, To = sent ? endpoint : "TC" };
                     part = line.Substring(dir.Index + dir.Length);
                 }
-                if (current == null) continue;
+                if (current == null)
+                    continue;
                 if (xml.Length == 0)
                 {
                     var start = Start.Match(part);
-                    if (!start.Success) continue;
+                    if (!start.Success)
+                        continue;
                     part = part.Substring(start.Index);
                 }
-                else xml.Append('\n');
-                int end = part.IndexOf("</Message>",StringComparison.Ordinal);
-                xml.Append(end < 0 ? part : part.Substring(0,end+10));
-                if (xml.Length > 32767)
+                else
+                    xml.Append('\n');
+                int end = part.IndexOf(MessageEnd, StringComparison.Ordinal);
+                xml.Append(end < 0 ? part : part.Substring(0, end + MessageEnd.Length));
+                if (xml.Length > Excel.MaxCellLength)
                     throw new InvalidDataException(header + "행의 XML이 Excel 셀 한도(32,767자)를 초과합니다.");
-                if (end < 0) continue;
+                if (end < 0)
+                    continue;
                 current.Raw = xml.ToString();
                 try
                 {
-                    var root = XElement.Parse(current.Raw);
-                    current.Name = Value(root,"MessageName");
-                    current.Status = Value(root,"ReturnStatus").ToUpperInvariant();
+                    ReadMessageFields(current);
                     log.Rows.Add(current);
                 }
                 catch (XmlException) { log.Errors.Add(header); }
                 current = null;
             }
-            if (current != null && xml.Length > 0) log.Errors.Add(header);
+            if (current != null && xml.Length > 0)
+                log.Errors.Add(header);
             return log;
         }
 
-        static string Value(XElement root,string tag)
+        // 원본 XML은 보존하고, MES 쪽만 Subject의 마지막 경로명으로 표시한다.
+        static void ReadMessageFields(Entry current)
+        {
+            var root = XElement.Parse(current.Raw);
+            current.Name = Value(root, "MessageName");
+            current.Status = Value(root, "ReturnStatus").ToUpperInvariant();
+            if (current.From == "MES")
+                current.From = SubjectName(root, "SourceSubject");
+            else if (current.To == "MES")
+                current.To = SubjectName(root, "TargetSubject");
+        }
+
+        static string SubjectName(XElement root, string tag)
+        {
+            var item = root.Descendants().FirstOrDefault(x =>
+                string.Equals(x.Name.LocalName, tag, StringComparison.OrdinalIgnoreCase));
+            if (item == null)
+                return "MES";
+            string path = item.Value.Trim();
+            int slash = path.LastIndexOf('/');
+            if (slash < 0 || slash == path.Length - 1)
+                return "MES";
+            return path.Substring(slash + 1).Trim();
+        }
+
+        static string Value(XElement root, string tag)
         {
             var item = root.Descendants().FirstOrDefault(x => x.Name.LocalName == tag);
             return item == null ? "" : item.Value.Trim();

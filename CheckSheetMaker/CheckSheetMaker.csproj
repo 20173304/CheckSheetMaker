@@ -40,18 +40,37 @@
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.Core" />
     <Reference Include="System.Xml.Linq" />
-    <Reference Include="System.Data.DataSetExtensions" />
-    <Reference Include="Microsoft.CSharp" />
-    <Reference Include="System.Data" />
-    <Reference Include="System.Net.Http" />
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="Program.cs">
+    <Compile Include="Program.cs" />
+    <Compile Include="MainForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="MainForm.Layout.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="MainForm.Results.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="QuickEditor.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="ScenarioEditor.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Theme.cs" />
+    <Compile Include="FileWriter.cs" />
+    <Compile Include="Scenarios.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Log.cs" />
+    <Compile Include="LogPicker.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="ExplorerFolderDialog.cs" />
     <Compile Include="Excel.cs" />
+    <Compile Include="Excel.Package.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
