@@ -8,6 +8,7 @@ namespace CheckSheetMaker
     partial class MainForm
     {
         readonly CheckedListBox exclusions = new CheckedListBox { Dock = DockStyle.Fill, CheckOnClick = true, HorizontalScrollbar = true };
+        Control resultsView;
         readonly DataGridView grid = new DataGridView
         {
             Dock = DockStyle.Fill,
@@ -93,7 +94,7 @@ namespace CheckSheetMaker
                 sidebar.SplitterDistance = Math.Max(sidebar.Panel1MinSize, sidebar.Height * 56 / 100);
                 split.SplitterDistance = split.Height * 60 / 100;
             }
-            grid.Visible = ready;
+            resultsView.Visible = ready;
             save.Visible = ready;
             if (!ready)
             {
@@ -170,7 +171,7 @@ namespace CheckSheetMaker
             clear.Height = 32;
             exclusions.BorderStyle = BorderStyle.None;
             exclusions.IntegralHeight = false;
-            left.Controls.Add(exclusions);
+            left.Controls.Add(ScrollSurface.Wrap(exclusions));
             left.Controls.Add(clear);
             left.Controls.Add(new Label { Text = "제외할 메시지명 · 건수", Font = new Font(Font, FontStyle.Bold), Dock = DockStyle.Top, Height = 30 });
             clear.Click += (s, e) => { foreach (int i in exclusions.CheckedIndices.Cast<int>().ToArray()) exclusions.SetItemChecked(i, false); };
@@ -185,7 +186,8 @@ namespace CheckSheetMaker
                 panel.Padding = new Padding(12);
             }
             BuildSidebar();
-            split.Panel1.Controls.Add(grid);
+            resultsView = ScrollSurface.Wrap(grid);
+            split.Panel1.Controls.Add(resultsView);
             stats.AutoEllipsis = true;
             stats.UseMnemonic = false;
             stats.ForeColor = Theme.Muted;
@@ -193,7 +195,7 @@ namespace CheckSheetMaker
             var origin = new Label { Dock = DockStyle.Top, Height = 30, AutoEllipsis = true, UseMnemonic = false };
             detail.BorderStyle = BorderStyle.None;
             detail.Font = new Font("Consolas", 10);
-            split.Panel2.Controls.Add(detail);
+            split.Panel2.Controls.Add(ScrollSurface.Wrap(detail));
             split.Panel2.Controls.Add(origin);
             workspace.Controls.Add(split);
             workspace.Controls.Add(new Panel { Dock = DockStyle.Left, Width = 12 });

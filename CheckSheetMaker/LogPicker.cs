@@ -65,7 +65,7 @@ namespace CheckSheetMaker
                 button.Margin = new Padding(1, 3, 1, 6);
             }
             bar.Controls.AddRange(new Control[] { all, none });
-            Controls.Add(files);
+            Controls.Add(ScrollSurface.Wrap(files));
             Controls.Add(countLabel);
             Controls.Add(bar);
             all.Click += (s, e) => CheckAll(true);

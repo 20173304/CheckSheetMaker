@@ -61,7 +61,7 @@ namespace CheckSheetMaker
                 footer.Controls.AddRange(new Control[] { more, cancel, save });
                 cancel.DialogResult = DialogResult.Cancel;
                 CancelButton = cancel;
-                Controls.AddRange(new Control[] { table, filter, hint, footer });
+                Controls.AddRange(new Control[] { ScrollSurface.Wrap(table), filter, hint, footer });
 
                 Theme.StyleGrid(table);
                 table.DefaultCellStyle.Padding = new Padding(6, 0, 0, 0);

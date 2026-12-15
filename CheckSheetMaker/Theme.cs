@@ -6,6 +6,9 @@ namespace CheckSheetMaker
 {
     internal static class Theme
     {
+        public static readonly Color Thumb = Color.FromArgb(94, 116, 140);
+        public static readonly Color ThumbHover = Color.FromArgb(94, 175, 178);
+        public static readonly Color ThumbActive = Color.FromArgb(68, 204, 190);
         public static readonly Color Canvas = Color.FromArgb(18, 23, 31);
         public static readonly Color Surface = Color.FromArgb(29, 36, 47);
         public static readonly Color Raised = Color.FromArgb(48, 61, 78);

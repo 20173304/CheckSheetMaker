@@ -80,7 +80,7 @@ namespace CheckSheetMaker
                 var add = Small("＋ 시나리오 추가", 206);
                 var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 84 };
                 actions.Controls.AddRange(new Control[] { add, rename, remove });
-                left.Controls.AddRange(new Control[] { groups, actions, new Label { Dock = DockStyle.Top, Height = 46, Text = "시나리오", Font = new Font(Font, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft } });
+                left.Controls.AddRange(new Control[] { ScrollSurface.Wrap(groups), actions, new Label { Dock = DockStyle.Top, Height = 46, Text = "시나리오", Font = new Font(Font, FontStyle.Bold), TextAlign = ContentAlignment.MiddleLeft } });
                 var top = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 46 };
                 var all = Small("전체 선택");
                 var noneButton = Small("선택 해제");
@@ -91,7 +91,7 @@ namespace CheckSheetMaker
                 Theme.StyleChoice(destination, "시나리오 선택");
                 destination.Margin = new Padding(3, 7, 4, 0);
                 bottom.Controls.AddRange(new Control[] { destination, apply, unassign, status });
-                right.Controls.AddRange(new Control[] { table, bottom, top });
+                right.Controls.AddRange(new Control[] { ScrollSurface.Wrap(table), bottom, top });
                 var save = Small("저장", 102, true);
                 var cancel = Small("취소");
                 var export = Small("내보내기");

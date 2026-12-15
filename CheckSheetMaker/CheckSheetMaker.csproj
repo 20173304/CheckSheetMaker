@@ -60,6 +60,9 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Theme.cs" />
+    <Compile Include="ScrollSurface.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="FileWriter.cs" />
     <Compile Include="Scenarios.cs">
       <SubType>Form</SubType>
