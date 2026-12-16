@@ -35,7 +35,7 @@ namespace CheckSheetMaker
             foreach (var line in File.ReadLines(file))
             {
                 number++;
-                if (string.IsNullOrWhiteSpace(line))
+                if (string.IsNullOrWhiteSpace(line) || line.StartsWith("<ItemRule ", StringComparison.Ordinal))
                     continue;
                 int split = line.IndexOf('=');
                 if (split < 0)
@@ -72,6 +72,9 @@ namespace CheckSheetMaker
             var lines = names.Except(rules.Values).OrderBy(n => n).Select(n => "= " + n)
                 .Concat(rules.OrderBy(r => r.Key).Select(r => r.Key + " = " + r.Value));
             Directory.CreateDirectory(Path.GetDirectoryName(file));
+            // 이전 버전의 조합 설정은 적용하지 않고 로컬 설정 파일에만 보존한다.
+            if (file == RulesPath && File.Exists(file))
+                lines = lines.Concat(File.ReadLines(file).Where(line => line.StartsWith("<ItemRule ", StringComparison.Ordinal)).ToArray());
             FileWriter.Save(file, temp => File.WriteAllLines(temp, lines, System.Text.Encoding.UTF8));
         }
 
@@ -142,7 +145,7 @@ namespace CheckSheetMaker
             UseWaitCursor = true;
             try
             {
-                bool reuse = peer == analyzedPeer && analyzedPaths.SequenceEqual(paths, StringComparer.OrdinalIgnoreCase);
+                bool reuse = MatchesAnalysis(peer, paths);
                 messages = await Task.Run(() =>
                     (reuse ? log.Rows : paths.SelectMany(path => Log.Read(path, peer).Rows))
                     .Select(r => r.Name).Where(n => n.Length > 0).Distinct().OrderBy(n => n).ToArray());

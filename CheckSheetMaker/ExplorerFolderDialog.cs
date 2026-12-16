@@ -26,7 +26,7 @@ namespace CheckSheetMaker
                 {
                     string path;
                     item.GetDisplayName(FileSystemPath, out path);
-                    if (File.Exists(path) && string.Equals(Path.GetExtension(path), ".log", StringComparison.OrdinalIgnoreCase))
+                    if (File.Exists(path) && LogPicker.IsLogPath(path))
                         return path;
                     return Directory.Exists(path) ? path : Path.GetDirectoryName(path);
                 }

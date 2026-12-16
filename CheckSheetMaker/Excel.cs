@@ -1,5 +1,4 @@
-﻿using System;
-using System.IO;
+﻿using System.IO;
 using System.IO.Compression;
 using System.Collections.Generic;
 using System.Security;
@@ -92,9 +91,9 @@ namespace CheckSheetMaker
                     w.Write("<c r='{0}'><v>{1}</v></c>", address, n - 1);
                     continue;
                 }
-                int style = (int)GetStyle(n, i, values[i]);
                 if (values[i] == "")
                     continue;
+                int style = (int)GetStyle(n, i, values[i]);
                 string safe = Regex.Replace(SecurityElement.Escape(values[i]), "_(?=x[0-9a-fA-F]{4}_)", "_x005F_");
                 w.Write("<c r='{0}' s='{1}' t='inlineStr'><is><t xml:space='preserve'>{2}</t></is></c>", address, style, safe);
             }

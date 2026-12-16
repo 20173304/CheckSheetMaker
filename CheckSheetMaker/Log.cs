@@ -20,14 +20,19 @@ namespace CheckSheetMaker
         internal const string AllPeers = "전체";
         internal const string Failure = "FAIL";
         internal const int ErrorPreviewLimit = 20;
+        internal const string Equipment = "EQP";
         const string MessageEnd = "</Message>";
         const int KoreanCodePage = 949;
 
         public readonly List<Entry> Rows = new List<Entry>();
         public readonly List<int> Errors = new List<int>();
         static readonly Regex Clock = new Regex(@"^\s*(\[[^\]\r\n]*?\d{1,2}:\d{2}:\d{2}[^\]\r\n]*\])");
-        static readonly Regex Direction = new Regex(@"\[\s*(?:(?<sent>TC)\s*[-=]>\s*(?<peer>MES|EES)|(?<peer>MES|EES)\s*[-=]>\s*TC)\s*\]");
-        static readonly Regex Start = new Regex(@"<Message(?=[\s>])");
+        static readonly Regex Direction = new Regex(@"\[\s*(?:(?<sent>TC)\s*[-=]>\s*(?<peer>MES|EES|EQP)|(?<peer>MES|EES|EQP)\s*[-=]>\s*TC)\s*\]");
+        static readonly Regex EquipmentStart = new Regex(@"<(?<code>S[0-9]+F[0-9]+)(?=[\s>]|$)|<Message(?=[\s>])",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        static readonly Regex EquipmentStatus = new Regex(@"<ReturnStatus\s*>\s*(Pass|Fail)\s*</ReturnStatus\s*>",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        static readonly Regex Start = new Regex(@"<Message(?=[\s>])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         public readonly List<string> ErrorDetails = new List<string>();
 
@@ -100,6 +105,7 @@ namespace CheckSheetMaker
         {
             var log = new Log();
             var xml = new StringBuilder();
+            string closingTag = MessageEnd;
             Entry current = null;
             int number = 0, header = 0;
             foreach (var line in File.ReadLines(path, encoding))
@@ -110,8 +116,7 @@ namespace CheckSheetMaker
                 // 새 시간 헤더에서 이전 블록을 닫는다. XML이 시작되지 않은 일반 로그는 무시한다.
                 if (clock.Success)
                 {
-                    if (current != null && xml.Length > 0)
-                        log.Errors.Add(header);
+                    if (current != null && xml.Length > 0) log.Errors.Add(header);
                     current = null;
                     xml.Clear();
                     var dir = Direction.Match(line, clock.Index + clock.Length);
@@ -129,30 +134,41 @@ namespace CheckSheetMaker
                     continue;
                 if (xml.Length == 0)
                 {
-                    var start = Start.Match(part);
+                    bool equipment = current.From == Equipment || current.To == Equipment;
+                    var start = (equipment ? EquipmentStart : Start).Match(part);
                     if (!start.Success)
                         continue;
+                    // EQP의 SxFy 블록은 속성에 따옴표나 닫는 괄호가 없어도 같은 코드의 종료 태그까지 읽는다.
+                    string code = equipment ? start.Groups["code"].Value : "";
+                    if (code.Length > 0)
+                        current.Name = code.ToUpperInvariant();
+                    closingTag = code.Length == 0 ? MessageEnd : "</" + code + ">";
                     part = part.Substring(start.Index);
                 }
                 else
                     xml.Append('\n');
-                int end = part.IndexOf(MessageEnd, StringComparison.Ordinal);
-                xml.Append(end < 0 ? part : part.Substring(0, end + MessageEnd.Length));
+                int end = part.IndexOf(closingTag, StringComparison.OrdinalIgnoreCase);
+                xml.Append(end < 0 ? part : part.Substring(0, end + closingTag.Length));
                 if (xml.Length > Excel.MaxCellLength)
-                    throw new InvalidDataException(header + "행의 XML이 Excel 셀 한도(32,767자)를 초과합니다.");
+                    throw new InvalidDataException(header + "행의 메시지가 Excel 셀 한도(32,767자)를 초과합니다.");
                 if (end < 0)
                     continue;
                 current.Raw = xml.ToString();
                 try
                 {
-                    ReadMessageFields(current);
+                    if (closingTag == MessageEnd)
+                        ReadMessageFields(current);
+                    else
+                    {
+                        XmlConvert.VerifyXmlChars(current.Raw);
+                        current.Status = EquipmentStatus.Match(current.Raw).Groups[1].Value.ToUpperInvariant();
+                    }
                     log.Rows.Add(current);
                 }
                 catch (XmlException) { log.Errors.Add(header); }
                 current = null;
             }
-            if (current != null && xml.Length > 0)
-                log.Errors.Add(header);
+            if (current != null && xml.Length > 0) log.Errors.Add(header);
             return log;
         }
 
@@ -170,11 +186,7 @@ namespace CheckSheetMaker
 
         static string SubjectName(XElement root, string tag)
         {
-            var item = root.Descendants().FirstOrDefault(x =>
-                string.Equals(x.Name.LocalName, tag, StringComparison.OrdinalIgnoreCase));
-            if (item == null)
-                return "MES";
-            string path = item.Value.Trim();
+            string path = Value(root, tag);
             int slash = path.LastIndexOf('/');
             if (slash < 0 || slash == path.Length - 1)
                 return "MES";
@@ -183,7 +195,7 @@ namespace CheckSheetMaker
 
         static string Value(XElement root, string tag)
         {
-            var item = root.Descendants().FirstOrDefault(x => x.Name.LocalName == tag);
+            var item = root.Descendants().FirstOrDefault(x => string.Equals(x.Name.LocalName, tag, StringComparison.OrdinalIgnoreCase));
             return item == null ? "" : item.Value.Trim();
         }
     }

@@ -74,19 +74,21 @@ namespace CheckSheetMaker
             {
                 if (picker.SelectedCount == 0 || !Enabled)
                     return;
-                selectionChangedSinceAnalysis = analyzedPeer != target.Text ||
-                    !analyzedPaths.SequenceEqual(picker.SelectedPaths, StringComparer.OrdinalIgnoreCase);
+                selectionChangedSinceAnalysis = !MatchesAnalysis(target.Text, picker.SelectedPaths);
                 UpdateStatus();
             }));
+        }
 
+        bool MatchesAnalysis(string peer, string[] paths)
+        {
+            return peer == analyzedPeer && analyzedPaths.SequenceEqual(paths, StringComparer.OrdinalIgnoreCase);
         }
 
         void CheckDrop(object sender, DragEventArgs e)
         {
             var paths = e.Data.GetData(DataFormats.FileDrop) as string[];
-            e.Effect = Enabled && paths != null && paths.Any(IsLogPath) &&
+            e.Effect = Enabled && paths != null && paths.Any(LogPicker.IsLogPath) &&
                 (e.AllowedEffect & DragDropEffects.Copy) != 0 ? DragDropEffects.Copy : DragDropEffects.None;
-
         }
 
         void LoadDroppedFiles(object sender, DragEventArgs e)
@@ -96,7 +98,7 @@ namespace CheckSheetMaker
                 return;
             try
             {
-                var logs = paths.Where(IsLogPath).Where(File.Exists).ToArray();
+                var logs = paths.Where(LogPicker.IsLogPath).Where(File.Exists).ToArray();
                 if (logs.Length == 0)
                     return;
                 if (isFirstSelection)
@@ -104,10 +106,6 @@ namespace CheckSheetMaker
                 picker.LoadDropped(logs);
             }
             catch (Exception ex) { MessageBox.Show(this, ex.Message, "로그 파일 열기 실패"); }
-        }
-        static bool IsLogPath(string path)
-        {
-            return string.Equals(Path.GetExtension(path), ".log", StringComparison.OrdinalIgnoreCase);
         }
 
         void ChooseFolder()
@@ -163,7 +161,7 @@ namespace CheckSheetMaker
                     exclusions.Items.Add(new MessageGroup { Name = g.Key, Count = g.Count() }, previous.Contains(g.Key));
                 UpdateRows();
                 if (log.Errors.Count > 0)
-                    MessageBox.Show("XML 잘림 또는 형식 오류로 제외된 헤더 줄 번호 (최대 " + Log.ErrorPreviewLimit + "개)\n" + string.Join(Environment.NewLine, log.ErrorDetails));
+                    MessageBox.Show("로그 잘림, 형식 오류 또는 셀 길이 초과로 제외된 헤더 줄 번호 (최대 " + Log.ErrorPreviewLimit + "개)\n" + string.Join(Environment.NewLine, log.ErrorDetails));
                 else if (log.Rows.Count == 0)
                     stats.Text = "TC ↔ " + peer + " 메시지가 없습니다. 분석 대상과 로그 형식을 확인하세요.";
             }
@@ -210,7 +208,7 @@ namespace CheckSheetMaker
             string label = analyzedPaths.Length == 1 ? Path.GetFileName(analyzedPaths[0]) : analyzedPaths.Length + "개 파일";
             int excluded = log.Rows.Count - visibleRows.Count;
             int failed = visibleRows.Count(row => row.Status == Log.Failure);
-            stats.Text = $"저장 대상 {visibleRows.Count}건    제외 {excluded}건    FAIL {failed}건    XML 오류 {log.Errors.Count}건     |     {label}";
+            stats.Text = $"저장 대상 {visibleRows.Count}건    제외 {excluded}건    FAIL {failed}건    로그 오류 {log.Errors.Count}건     |     {label}";
         }
 
         async Task SaveWorkbookAsync()

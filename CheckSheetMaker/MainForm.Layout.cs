@@ -154,8 +154,8 @@ namespace CheckSheetMaker
         void BuildSidebar()
         {
             Theme.StyleChoice(target, center: true);
-            target.Items.AddRange(new object[] { "MES", "EES", Log.AllPeers });
-            target.SelectedIndex = 0;
+            target.Items.AddRange(new object[] { Log.Equipment, "EES", "MES", Log.AllPeers });
+            target.SelectedItem = "MES";
             var targetLabel = new Label { Text = "분석 대상   TC ↔", Width = 120, Height = 38, TextAlign = ContentAlignment.MiddleRight };
             var options = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 48, WrapContents = false };
             options.Controls.AddRange(new Control[] { targetLabel, target });

@@ -147,7 +147,7 @@ namespace CheckSheetMaker
                             exclusions.SetItemChecked(i, true);
                 });
                 MenuAction(menu.Items, "메시지명 복사", () => Guard(this, () => Clipboard.SetText(row.Name))).Enabled = row.Name.Length > 0;
-                MenuAction(menu.Items, "XML 복사", () => Guard(this, () => Clipboard.SetText(row.Raw)));
+                MenuAction(menu.Items, "테스트 로그 복사", () => Guard(this, () => Clipboard.SetText(row.Raw)));
                 menu.Show(Cursor.Position);
             };
         }

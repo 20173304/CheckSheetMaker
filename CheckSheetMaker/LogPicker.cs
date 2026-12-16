@@ -74,6 +74,11 @@ namespace CheckSheetMaker
             UpdateCount(0);
         }
 
+        internal static bool IsLogPath(string path)
+        {
+            return string.Equals(Path.GetExtension(path), ".log", StringComparison.OrdinalIgnoreCase);
+        }
+
         public void LoadSelection(string path)
         {
             if (File.Exists(path))
@@ -82,7 +87,7 @@ namespace CheckSheetMaker
                 return;
             }
             var logs = Directory.EnumerateFiles(path)
-                .Where(file => string.Equals(Path.GetExtension(file), ".log", StringComparison.OrdinalIgnoreCase));
+                .Where(IsLogPath);
             Populate(path, logs, false);
         }
 
