@@ -21,18 +21,20 @@ namespace CheckSheetMaker
         internal const string Failure = "FAIL";
         internal const int ErrorPreviewLimit = 20;
         internal const string Equipment = "EQP";
-        const string MessageEnd = "</Message>";
         const int KoreanCodePage = 949;
 
         public readonly List<Entry> Rows = new List<Entry>();
         public readonly List<int> Errors = new List<int>();
         static readonly Regex Clock = new Regex(@"^\s*(\[[^\]\r\n]*?\d{1,2}:\d{2}:\d{2}[^\]\r\n]*\])");
         static readonly Regex Direction = new Regex(@"\[\s*(?:(?<sent>TC)\s*[-=]>\s*(?<peer>MES|EES|EQP)|(?<peer>MES|EES|EQP)\s*[-=]>\s*TC)\s*\]");
-        static readonly Regex EquipmentStart = new Regex(@"<(?<code>S[0-9]+F[0-9]+)(?=[\s>]|$)|<Message(?=[\s>])",
+        static readonly Regex EquipmentStart = new Regex(@"<(?<code>S[0-9]+F[0-9]+)(?=[\s>/]|$)|<Message(?=[\s>/])",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        static readonly Regex ClosingTag = new Regex(@"<\s*/\s*(?<tag>S[0-9]+F[0-9]+|Message)\s*>",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        static readonly Regex EmptyTag = new Regex(@"^<[^<>]*?/\s*>");
         static readonly Regex EquipmentStatus = new Regex(@"<ReturnStatus\s*>\s*(Pass|Fail)\s*</ReturnStatus\s*>",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        static readonly Regex Start = new Regex(@"<Message(?=[\s>])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        static readonly Regex Start = new Regex(@"<Message(?=[\s>/])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         public readonly List<string> ErrorDetails = new List<string>();
 
@@ -54,8 +56,7 @@ namespace CheckSheetMaker
                     row.SourceFile = name;
                 combined.Rows.AddRange(part.Rows);
                 combined.Errors.AddRange(part.Errors);
-                foreach (int line in part.Errors.Take(ErrorPreviewLimit - combined.ErrorDetails.Count))
-                    combined.ErrorDetails.Add(name + "  ·  " + line + "행");
+                combined.ErrorDetails.AddRange(part.ErrorDetails.Take(ErrorPreviewLimit - combined.ErrorDetails.Count));
             }
             if (paths.Length > 1)
                 combined.SortByTime();
@@ -101,11 +102,32 @@ namespace CheckSheetMaker
             }
         }
 
+        void ReportError(string path, int header, string tag, string reason)
+        {
+            Errors.Add(header);
+            if (ErrorDetails.Count < ErrorPreviewLimit)
+                ErrorDetails.Add($"{Path.GetFileName(path)}  ·  {header}행  ·  {tag}  ·  {reason}");
+        }
+
+        // 시작 줄의 빈 태그 또는 현재 메시지와 코드가 일치하는 종료 태그까지만 보존한다.
+        static int MessageLength(string part, string tag, bool firstLine)
+        {
+            if (firstLine)
+            {
+                var empty = EmptyTag.Match(part);
+                if (empty.Success) return empty.Length;
+            }
+            for (var end = ClosingTag.Match(part); end.Success; end = end.NextMatch())
+                if (string.Equals(end.Groups["tag"].Value, tag, StringComparison.OrdinalIgnoreCase))
+                    return end.Index + end.Length;
+            return -1;
+        }
+
         static Log Parse(string path, string peer, Encoding encoding)
         {
             var log = new Log();
             var xml = new StringBuilder();
-            string closingTag = MessageEnd;
+            string tag = null;
             Entry current = null;
             int number = 0, header = 0;
             foreach (var line in File.ReadLines(path, encoding))
@@ -116,7 +138,8 @@ namespace CheckSheetMaker
                 // 새 시간 헤더에서 이전 블록을 닫는다. XML이 시작되지 않은 일반 로그는 무시한다.
                 if (clock.Success)
                 {
-                    if (current != null && xml.Length > 0) log.Errors.Add(header);
+                    if (current != null && xml.Length > 0)
+                        log.ReportError(path, header, tag, $"</{tag}> 누락 (새 로그 {number}행 시작)");
                     current = null;
                     xml.Clear();
                     var dir = Direction.Match(line, clock.Index + clock.Length);
@@ -132,7 +155,8 @@ namespace CheckSheetMaker
                 }
                 if (current == null)
                     continue;
-                if (xml.Length == 0)
+                bool firstLine = xml.Length == 0;
+                if (firstLine)
                 {
                     bool equipment = current.From == Equipment || current.To == Equipment;
                     var start = (equipment ? EquipmentStart : Start).Match(part);
@@ -142,21 +166,26 @@ namespace CheckSheetMaker
                     string code = equipment ? start.Groups["code"].Value : "";
                     if (code.Length > 0)
                         current.Name = code.ToUpperInvariant();
-                    closingTag = code.Length == 0 ? MessageEnd : "</" + code + ">";
+                    tag = code.Length == 0 ? "Message" : current.Name;
                     part = part.Substring(start.Index);
                 }
                 else
                     xml.Append('\n');
-                int end = part.IndexOf(closingTag, StringComparison.OrdinalIgnoreCase);
-                xml.Append(end < 0 ? part : part.Substring(0, end + closingTag.Length));
-                if (xml.Length > Excel.MaxCellLength)
-                    throw new InvalidDataException(header + "행의 메시지가 Excel 셀 한도(32,767자)를 초과합니다.");
-                if (end < 0)
+                int length = MessageLength(part, tag, firstLine);
+                int count = length < 0 ? part.Length : length;
+                if (count > Excel.MaxCellLength - xml.Length)
+                {
+                    log.ReportError(path, header, tag, $"Excel 셀 한도 {Excel.MaxCellLength:N0}자 초과");
+                    current = null;
+                    continue;
+                }
+                xml.Append(part, 0, count);
+                if (length < 0)
                     continue;
                 current.Raw = xml.ToString();
                 try
                 {
-                    if (closingTag == MessageEnd)
+                    if (tag == "Message")
                         ReadMessageFields(current);
                     else
                     {
@@ -165,10 +194,17 @@ namespace CheckSheetMaker
                     }
                     log.Rows.Add(current);
                 }
-                catch (XmlException) { log.Errors.Add(header); }
+                catch (XmlException ex)
+                {
+                    string reason = tag == "Message"
+                        ? $"XML 형식 오류 (메시지 내 {ex.LineNumber}행 {ex.LinePosition}열)"
+                        : "Excel에 저장할 수 없는 제어 문자";
+                    log.ReportError(path, header, tag, reason);
+                }
                 current = null;
             }
-            if (current != null && xml.Length > 0) log.Errors.Add(header);
+            if (current != null && xml.Length > 0)
+                log.ReportError(path, header, tag, $"</{tag}> 누락 (파일 끝)");
             return log;
         }
 

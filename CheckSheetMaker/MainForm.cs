@@ -161,7 +161,8 @@ namespace CheckSheetMaker
                     exclusions.Items.Add(new MessageGroup { Name = g.Key, Count = g.Count() }, previous.Contains(g.Key));
                 UpdateRows();
                 if (log.Errors.Count > 0)
-                    MessageBox.Show("로그 잘림, 형식 오류 또는 셀 길이 초과로 제외된 헤더 줄 번호 (최대 " + Log.ErrorPreviewLimit + "개)\n" + string.Join(Environment.NewLine, log.ErrorDetails));
+                    MessageBox.Show(this, $"메시지 {log.Errors.Count}건 제외 (헤더 기준, 처음 {log.ErrorDetails.Count}건 표시)\n\n" +
+                        string.Join(Environment.NewLine, log.ErrorDetails), "로그 분석 결과", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 else if (log.Rows.Count == 0)
                     stats.Text = "TC ↔ " + peer + " 메시지가 없습니다. 분석 대상과 로그 형식을 확인하세요.";
             }
